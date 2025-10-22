@@ -390,6 +390,7 @@ struct ParamPickerGameView: View {
         if diff < 0.15 {
             resultMessage = "Correct!"
             score += 10
+            UserDataManager.shared.points += 10
         } else {
             resultMessage = "Try again!"
         }
@@ -499,6 +500,8 @@ final class QuizGameViewModel: ObservableObject {
             selectedAnswer = nil
         } else {
             showResult = true
+            UserDataManager.shared.points += score
+
         }
     }
     
@@ -584,9 +587,9 @@ struct QuizGameView: View {
     private func answerButtonColor(at index: Int) -> Color {
         guard let selected = viewModel.selectedAnswer else { return .white }
         if index == selected {
-            return index == viewModel.currentQuestion.correctAnswerIndex ? .green : .red
+            return index == viewModel.currentQuestion.correctAnswerIndex ? .black : .black
         } else if index == viewModel.currentQuestion.correctAnswerIndex {
-            return .green
+            return .black
         }
         return .white
     }
@@ -670,15 +673,13 @@ struct FrameMatchGameView: View {
                     ForEach(FrameShape.allCases, id: \.self) { frame in
                         FrameShapeView(shape: frame)
                             .frame(width: 80, height: 100)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(selectedFrame == frame ? Color.yellow : Color.clear, lineWidth: 4)
-                            )
+                            .shadow(color: selectedFrame == frame ? Color.yellow : Color.clear, radius: 12, x: 0, y: 0)
                             .onTapGesture {
                                 selectedFrame = frame
                                 checkMatch(selected: frame)
                             }
                             .shadow(color: .black.opacity(0.7), radius: 5, x: 2, y: 2)
+
                     }
                 }
                 
@@ -724,6 +725,7 @@ struct FrameMatchGameView: View {
         if selected == correctFrame {
             resultMessage = "Correct!"
             score += 10
+            UserDataManager.shared.points += 10
         } else {
             resultMessage = "Incorrect, try again!"
         }
