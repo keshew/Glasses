@@ -9,6 +9,9 @@ final class UserDataManager: ObservableObject {
     @Published var points: Int {
         didSet { UserDefaults.standard.set(points, forKey: "points") }
     }
+    @Published var gamesPlayed: Int {
+        didSet { UserDefaults.standard.set(gamesPlayed, forKey: "gamesPlayed") }
+    }
     @Published var openedGames: Set<String> {
         didSet { UserDefaults.standard.set(Array(openedGames), forKey: "openedGames") }
     }
@@ -21,13 +24,43 @@ final class UserDataManager: ObservableObject {
     @Published var lastDailyRewardDate: Date? {
         didSet { UserDefaults.standard.set(lastDailyRewardDate, forKey: "lastDailyRewardDate") }
     }
-    
+    @Published var firstGame: Bool {
+        didSet { UserDefaults.standard.set(firstGame, forKey: "gamesPlayed") }
+    }
     private init() {
+        firstGame = UserDefaults.standard.bool(forKey: "firstGame")
         points = UserDefaults.standard.integer(forKey: "points")
+        gamesPlayed = UserDefaults.standard.integer(forKey: "gamesPlayed")
         openedGames = Set(UserDefaults.standard.stringArray(forKey: "openedGames") ?? [])
         purchasedItems = Set(UserDefaults.standard.stringArray(forKey: "purchasedItems") ?? [])
         achievements = Set(UserDefaults.standard.stringArray(forKey: "achievements") ?? [])
         lastDailyRewardDate = UserDefaults.standard.object(forKey: "lastDailyRewardDate") as? Date
+    }
+    
+    func updateAchievements() {
+        var newAchievements = achievements
+
+        if gamesPlayed >= 10 {
+            newAchievements.insert("play10")
+        }
+
+        if points >= 1000 {
+            newAchievements.insert("score1000")
+        }
+        if points >= 5000 {
+            newAchievements.insert("score5000")
+        }
+
+        if !purchasedItems.isEmpty {
+            newAchievements.insert("buyFirstItem")
+        }
+        newAchievements.insert("winFirstGame")
+        
+        if newAchievements != achievements {
+            achievements = newAchievements
+            UserDefaults.standard.set(Array(achievements), forKey: "achievements")
+        }
+
     }
 }
 
@@ -50,12 +83,30 @@ import SwiftUI
 
 struct MainMenuView: View {
     @StateObject private var viewModel = MainMenuViewModel()
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 LinearGradient(
-                    gradient: Gradient(colors: [Color.pink.opacity(0.7), Color.orange.opacity(0.6)]),
+                    gradient: Gradient(colors: gradientColors),
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -163,13 +214,13 @@ final class MiniGamesViewModel: ObservableObject {
         MiniGame(id: "game1", name: "Frame Match", description: "Match the frame to head shape", pointsToUnlock: 0),
         MiniGame(id: "game2", name: "Quiz Game", description: "Answer questions about glasses", pointsToUnlock: 0),
         MiniGame(id: "game3", name: "Param Picker", description: "Adjust parameters to match", pointsToUnlock: 0),
-        MiniGame(id: "game4", name: "Lens Puzzle", description: "Solve the lens puzzle", pointsToUnlock: 1000),
-        MiniGame(id: "game5", name: "Spot the Difference", description: "Find differences in frames", pointsToUnlock: 1500),
-        MiniGame(id: "game6", name: "Color Spin", description: "Spin to match colors", pointsToUnlock: 2000),
-        MiniGame(id: "game7", name: "Shape Sorter", description: "Sort shapes correctly", pointsToUnlock: 2500),
-        MiniGame(id: "game8", name: "Memory Match", description: "Match pairs of glasses", pointsToUnlock: 3000),
-        MiniGame(id: "game9", name: "Balance Bet", description: "Place your bets wisely", pointsToUnlock: 4000),
-        MiniGame(id: "game10", name: "Lucky Lines", description: "Hit lucky lines for points", pointsToUnlock: 5000)
+        MiniGame(id: "game4", name: "Lens Puzzle", description: "Solve the lens puzzle", pointsToUnlock: 10000),
+        MiniGame(id: "game5", name: "Spot the Difference", description: "Find differences in frames", pointsToUnlock: 15000),
+        MiniGame(id: "game6", name: "Color Spin", description: "Spin to match colors", pointsToUnlock: 20000),
+        MiniGame(id: "game7", name: "Shape Sorter", description: "Sort shapes correctly", pointsToUnlock: 25000),
+        MiniGame(id: "game8", name: "Memory Match", description: "Match pairs of glasses", pointsToUnlock: 30000),
+        MiniGame(id: "game9", name: "Balance Bet", description: "Place your bets wisely", pointsToUnlock: 40000),
+        MiniGame(id: "game10", name: "Lucky Lines", description: "Hit lucky lines for points", pointsToUnlock: 50000)
     ]
     
     @Published var openedGames: Set<String> = UserDataManager.shared.openedGames
@@ -188,11 +239,28 @@ final class MiniGamesViewModel: ObservableObject {
 
 struct MiniGamesView: View {
     @StateObject private var viewModel = MiniGamesViewModel()
+    @AppStorage("activeTheme") var activeTheme: String = "default"
 
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
     var body: some View {
         ZStack {
             LinearGradient(
-                gradient: Gradient(colors: [Color.pink.opacity(0.7), Color.orange.opacity(0.5)]),
+                gradient: Gradient(colors: gradientColors),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -302,11 +370,29 @@ struct ParamPickerGameView: View {
     @State private var selectedGlasses: GlassesParameters? = nil
     @State private var resultMessage: String? = nil
     @State private var score = 0
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
 
     var body: some View {
         ZStack {
                    LinearGradient(
-                       gradient: Gradient(colors: [Color.pink.opacity(0.7), Color.orange.opacity(0.6)]),
+                    gradient: Gradient(colors: gradientColors),
                        startPoint: .topLeading,
                        endPoint: .bottomTrailing
                    )
@@ -383,7 +469,6 @@ struct ParamPickerGameView: View {
 
     func checkMatch() {
         guard let glasses = selectedGlasses else { return }
-        // Сравниваем параметры по сумме абсолютных различий (чем меньше, тем ближе)
         let diff = abs(headParams.width - glasses.width) +
                    abs(headParams.height - glasses.height) +
                    abs(headParams.chinLength - glasses.chinLength)
@@ -391,6 +476,8 @@ struct ParamPickerGameView: View {
             resultMessage = "Correct!"
             score += 10
             UserDataManager.shared.points += 10
+            UserDataManager.shared.gamesPlayed += 1 // например, после игры
+            UserDataManager.shared.updateAchievements()
         } else {
             resultMessage = "Try again!"
         }
@@ -501,7 +588,8 @@ final class QuizGameViewModel: ObservableObject {
         } else {
             showResult = true
             UserDataManager.shared.points += score
-
+            UserDataManager.shared.gamesPlayed += 1 // например, после игры
+            UserDataManager.shared.updateAchievements()
         }
     }
     
@@ -515,11 +603,30 @@ final class QuizGameViewModel: ObservableObject {
 
 // Вью игры
 struct QuizGameView: View {
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
+    
     @StateObject private var viewModel = QuizGameViewModel()
     
     var body: some View {
         ZStack {
-            LinearGradient(gradient: Gradient(colors: [Color.green.opacity(0.6), Color.blue.opacity(0.6)]), startPoint: .topLeading, endPoint: .bottomTrailing)
+            LinearGradient(gradient: Gradient(colors: gradientColors), startPoint: .topLeading, endPoint: .bottomTrailing)
                 .ignoresSafeArea()
             
             VStack(spacing: 30) {
@@ -641,11 +748,29 @@ struct FrameMatchGameView: View {
     @State private var selectedFrame: FrameShape? = nil
     @State private var resultMessage: String? = nil
     @State private var score: Int = 0
-    
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(
-                gradient: Gradient(colors: [Color.blue.opacity(0.7), Color.purple.opacity(0.7)]),
+                gradient: Gradient(colors: gradientColors),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -675,9 +800,11 @@ struct FrameMatchGameView: View {
                             .frame(width: 80, height: 100)
                             .shadow(color: selectedFrame == frame ? Color.yellow : Color.clear, radius: 12, x: 0, y: 0)
                             .onTapGesture {
+                                guard selectedFrame != frame else { return }
                                 selectedFrame = frame
                                 checkMatch(selected: frame)
                             }
+
                             .shadow(color: .black.opacity(0.7), radius: 5, x: 2, y: 2)
 
                     }
@@ -726,6 +853,8 @@ struct FrameMatchGameView: View {
             resultMessage = "Correct!"
             score += 10
             UserDataManager.shared.points += 10
+            UserDataManager.shared.gamesPlayed += 1 // например, после игры
+            UserDataManager.shared.updateAchievements()
         } else {
             resultMessage = "Incorrect, try again!"
         }
@@ -737,7 +866,6 @@ struct FrameMatchGameView: View {
         resultMessage = nil
     }
 }
-
 
 struct HeadShapeView: View {
     let shape: HeadShape
@@ -854,55 +982,57 @@ final class StoreViewModel: ObservableObject {
     @Published var purchasedItems: Set<String> = UserDataManager.shared.purchasedItems
     @Published var points: Int = UserDataManager.shared.points
     
-    // Сохраняем активную тему (default, dark, premium)
-    @Published var activeTheme: String = UserDefaults.standard.string(forKey: "activeTheme") ?? "default"
-    
-    init() {
-        // Применяем тему при инициализации
-        applyTheme()
-    }
-    
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
     func purchase(_ item: StoreItem) {
         guard points >= item.cost, !purchasedItems.contains(item.id) else { return }
         points -= item.cost
         UserDataManager.shared.points = points
         purchasedItems.insert(item.id)
         UserDataManager.shared.purchasedItems = purchasedItems
-        
-        // Если куплена тема, активируем её
-        if item.id.contains("Theme") {
+
+        switch item.id {
+        case "darkTheme", "premiumTheme", "redFrame", "blueFrame", "goldFrame":
             activeTheme = item.id
             UserDefaults.standard.set(activeTheme, forKey: "activeTheme")
-            applyTheme()
-        }
-    }
-    
-    func applyTheme() {
-        // Здесь можно расширить логику для тем, сейчас переключаем цвет приложения через UserDefaults
-        switch activeTheme {
-        case "darkTheme":
-            // Можно добавить логику переключения темы приложения
-            print("Dark theme applied")
-        case "premiumTheme":
-            print("Premium theme applied")
         default:
-            print("Default theme applied")
+            break
         }
+
     }
 }
 
+
 struct StoreView: View {
     @StateObject private var viewModel = StoreViewModel()
-    
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
+
     var body: some View {
         ZStack {
             LinearGradient(
-                gradient: Gradient(colors: [Color.purple.opacity(0.7), Color.pink.opacity(0.5)]),
+                gradient: Gradient(colors: gradientColors),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
             .ignoresSafeArea()
-            
+
             List {
                 ForEach(viewModel.items) { item in
                     HStack {
@@ -910,10 +1040,29 @@ struct StoreView: View {
                             .fontWeight(.medium)
                             .foregroundColor(.white)
                         Spacer()
+
                         if viewModel.purchasedItems.contains(item.id) {
-                            Text("Purchased")
-                                .fontWeight(.bold)
-                                .foregroundColor(.green)
+                            if activeTheme == item.id {
+                                Text("Equipped")
+                                    .fontWeight(.semibold)
+                                    .foregroundColor(.white)
+                                    .padding(8)
+                                    .background(Color.black.opacity(0.7))
+                                    .cornerRadius(8)
+                            } else {
+                                Button(action: {
+                                    activeTheme = item.id
+                                    UserDefaults.standard.set(activeTheme, forKey: "activeTheme")
+                                }) {
+                                    Text("Equip")
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(.white)
+                                        .padding(8)
+                                        .background(Color.black.opacity(0.7))
+                                        .cornerRadius(8)
+                                }
+                                .buttonStyle(.bordered)
+                            }
                         } else {
                             Text("\(item.cost) pts")
                                 .foregroundColor(.white)
@@ -940,8 +1089,7 @@ struct StoreView: View {
             }
             .padding(.top)
         }
-        // Пример изменения цвета фона всего приложения для темной темы
-        .preferredColorScheme(viewModel.activeTheme == "darkTheme" ? .dark : .light)
+        .preferredColorScheme(activeTheme == "darkTheme" ? .dark : .light)
     }
 }
 
@@ -968,11 +1116,9 @@ final class AchievementsViewModel: ObservableObject {
         achievements = [
             Achievement(id: "play10", title: "Play 10 Games", description: "Play 10 games total", isEarned: earnedIds.contains("play10")),
             Achievement(id: "score1000", title: "Score 1000 Points", description: "Accumulate 1000 points", isEarned: earnedIds.contains("score1000")),
-            Achievement(id: "buyFirstItem", title: "First Purchase", description: "Buy your first item in the store", isEarned: earnedIds.contains("buyFirstItem")),
             Achievement(id: "dailyStreak3", title: "3-Day Streak", description: "Claim daily reward 3 days in a row", isEarned: earnedIds.contains("dailyStreak3")),
             Achievement(id: "unlockAllGames", title: "Game Master", description: "Unlock all mini games", isEarned: earnedIds.contains("unlockAllGames")),
             Achievement(id: "score5000", title: "Score 5000 Points", description: "Accumulate 5000 points", isEarned: earnedIds.contains("score5000")),
-            Achievement(id: "completeQuiz", title: "Quiz Whiz", description: "Complete all quiz questions", isEarned: earnedIds.contains("completeQuiz")),
             Achievement(id: "shopSpent1000", title: "Shopaholic", description: "Spend 1000 points in the store", isEarned: earnedIds.contains("shopSpent1000")),
             Achievement(id: "winFirstGame", title: "First Win", description: "Win your first mini game", isEarned: earnedIds.contains("winFirstGame")),
             Achievement(id: "dailyStreak7", title: "7-Day Streak", description: "Claim daily reward 7 days in a row", isEarned: earnedIds.contains("dailyStreak7"))
@@ -982,11 +1128,29 @@ final class AchievementsViewModel: ObservableObject {
 
 struct AchievementsView: View {
     @StateObject private var viewModel = AchievementsViewModel()
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
 
     var body: some View {
         ZStack {
             LinearGradient(
-                gradient: Gradient(colors: [Color.blue.opacity(0.6), Color.cyan.opacity(0.3)]),
+                gradient: Gradient(colors: gradientColors),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -1095,11 +1259,28 @@ final class DailyRewardViewModel: ObservableObject {
 
 struct DailyRewardView: View {
     @StateObject private var viewModel = DailyRewardViewModel()
+    @AppStorage("activeTheme") var activeTheme: String = "default"
 
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
     var body: some View {
         ZStack {
             LinearGradient(
-                gradient: Gradient(colors: [Color.blue.opacity(0.8), Color.purple.opacity(0.7)]),
+                gradient: Gradient(colors: gradientColors),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -1189,10 +1370,29 @@ struct FactsView: View {
         "NASA made special lenses for astronauts to use in space."
     ]
 
+    @AppStorage("activeTheme") var activeTheme: String = "default"
+
+    var gradientColors: [Color] {
+        switch activeTheme {
+        case "darkTheme":
+            return [Color(red: 25/255, green: 25/255, blue: 25/255), Color(red: 60/255, green: 60/255, blue: 60/255)]
+        case "premiumTheme":
+            return [Color(red: 120/255, green: 70/255, blue: 180/255), Color(red: 200/255, green: 120/255, blue: 210/255)]
+        case "redFrame":
+            return [Color(red: 200/255, green: 30/255, blue: 30/255), Color(red: 230/255, green: 90/255, blue: 40/255)]
+        case "blueFrame":
+            return [Color(red: 20/255, green: 90/255, blue: 200/255), Color(red: 80/255, green: 160/255, blue: 230/255)]
+        case "goldFrame":
+            return [Color(red: 255/255, green: 215/255, blue: 0/255), Color(red: 255/255, green: 223/255, blue: 70/255)]
+        default:
+            return [Color(red: 40/255, green: 70/255, blue: 140/255), Color(red: 90/255, green: 110/255, blue: 190/255)]
+        }
+    }
+    
     var body: some View {
         ZStack {
             LinearGradient(
-                gradient: Gradient(colors: [Color.purple.opacity(0.7), Color.blue.opacity(0.6)]),
+                gradient: Gradient(colors: gradientColors),
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
